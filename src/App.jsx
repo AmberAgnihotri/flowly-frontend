@@ -37,6 +37,9 @@ function App() {
   const [editingTaskId, setEditingTaskId] = useState(null)
   const [savingTask, setSavingTask] = useState(false)
 
+  // Task details
+  const [selectedTask, setSelectedTask] = useState(null)
+
   const loadProjects = useCallback(async () => {
     setLoadingProjects(true)
     setProjectMessage('')
@@ -160,6 +163,7 @@ function App() {
         setConfirmPassword('')
         setProjects([])
         setSelectedProject(null)
+        setSelectedTask(null)
         setTasks([])
         setMessage('')
       } else {
@@ -263,6 +267,7 @@ function App() {
   function openProject(project) {
     setSelectedProject(project)
     setTasks([])
+    setSelectedTask(null)
     closeTaskForm()
     loadTasks(project.id)
   }
@@ -270,6 +275,7 @@ function App() {
   function closeProject() {
     setSelectedProject(null)
     setTasks([])
+    setSelectedTask(null)
     setTaskMessage('')
     closeTaskForm()
   }
@@ -300,6 +306,15 @@ function App() {
     setEditingTaskId(null)
   }
 
+  // Open and close task details
+  function openTaskDetails(task) {
+    setSelectedTask(task)
+  }
+
+  function closeTaskDetails() {
+    setSelectedTask(null)
+  }
+
   async function handleSaveTask(event) {
     event.preventDefault()
     setTaskMessage('')
@@ -308,6 +323,16 @@ function App() {
 
     if (!trimmedTitle) {
       setTaskMessage('Please enter a task title.')
+      return
+    }
+
+    if (trimmedTitle.length > 100) {
+      setTaskMessage('Task title cannot exceed 100 characters.')
+      return
+    }
+
+    if (taskDescription.length > 300) {
+      setTaskMessage('Task description cannot exceed 300 characters.')
       return
     }
 
@@ -396,6 +421,10 @@ function App() {
       )
 
       if (response.status === 204) {
+        if (selectedTask?.id === task.id) {
+          closeTaskDetails()
+        }
+
         await loadTasks(selectedProject.id)
       } else if (response.status === 404) {
         setTaskMessage('Task not found.')
@@ -564,35 +593,50 @@ function App() {
                 </div>
 
                 {projectFormOpen && (
-                  <form className="project-form" onSubmit={handleSaveProject}>
-                    <h2>{editingProjectId !== null ? 'Edit project' : 'Create new project'}</h2>
-                    <label htmlFor="projectName">Project name</label>
-                    <input
-                      id="projectName"
-                      type="text"
-                      value={projectName}
-                      onChange={(event) => setProjectName(event.target.value)}
-                      maxLength={100}
-                      placeholder="For example: My school project"
-                      required
-                    />
+                  <div
+                    className="modal-backdrop"
+                    onClick={closeProjectForm}
+                  >
+                    <form
+                      className="project-form"
+                      onSubmit={handleSaveProject}
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <h2>{editingProjectId !== null ? 'Edit project' : 'Create new project'}</h2>
 
-                    {projectMessage && <p className="project-message" role="alert">{projectMessage}</p>}
+                      <label htmlFor="projectName">Project name</label>
+                      <input
+                        id="projectName"
+                        type="text"
+                        value={projectName}
+                        onChange={(event) => setProjectName(event.target.value)}
+                        maxLength={100}
+                        placeholder="For example: My school project"
+                        required
+                      />
 
-                    <div className="project-form-actions">
-                      <button type="submit" disabled={savingProject}>
-                        {savingProject ? 'Saving...' : 'Save'}
-                      </button>
-                      <button
-                        type="button"
-                        className="cancel-button"
-                        onClick={closeProjectForm}
-                        disabled={savingProject}
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </form>
+                      {projectMessage && (
+                        <p className="project-message" role="alert">
+                          {projectMessage}
+                        </p>
+                      )}
+
+                      <div className="project-form-actions">
+                        <button type="submit" disabled={savingProject}>
+                          {savingProject ? 'Saving...' : 'Save'}
+                        </button>
+
+                        <button
+                          type="button"
+                          className="cancel-button"
+                          onClick={closeProjectForm}
+                          disabled={savingProject}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  </div>
                 )}
 
                 <h2 className="projects-heading">Your projects</h2>
@@ -623,9 +667,11 @@ function App() {
                             <button type="button" onClick={() => openProject(project)}>
                               Open project
                             </button>
+
                             <button type="button" onClick={() => openEditProjectForm(project)}>
                               Edit
                             </button>
+
                             <button type="button" onClick={() => handleDeleteProject(project)}>
                               Delete
                             </button>
@@ -643,8 +689,10 @@ function App() {
                     <button type="button" className="back-button" onClick={closeProject}>
                       ← Back to projects
                     </button>
+
                     <p className="dashboard-date">PROJECT</p>
                     <h1>{selectedProject.name}</h1>
+
                     <p className="dashboard-subtitle">
                       Manage the tasks in this project.
                     </p>
@@ -660,58 +708,73 @@ function App() {
                 </div>
 
                 {taskFormOpen && (
-                  <form className="project-form task-form" onSubmit={handleSaveTask}>
-                    <h2>{editingTaskId !== null ? 'Edit task' : 'Create new task'}</h2>
-
-                    <label htmlFor="taskTitle">Task title</label>
-                    <input
-                      id="taskTitle"
-                      type="text"
-                      value={taskTitle}
-                      onChange={(event) => setTaskTitle(event.target.value)}
-                      maxLength={200}
-                      placeholder="For example: Prepare presentation"
-                      required
-                    />
-
-                    <label htmlFor="taskDescription">Description</label>
-                    <textarea
-                      id="taskDescription"
-                      value={taskDescription}
-                      onChange={(event) => setTaskDescription(event.target.value)}
-                      placeholder="Describe this task (optional)"
-                      rows={3}
-                    />
-
-                    <label htmlFor="taskStatus">Status</label>
-                    <select
-                      id="taskStatus"
-                      value={taskStatus}
-                      onChange={(event) => setTaskStatus(event.target.value)}
+                  <div
+                    className="modal-backdrop"
+                    onClick={closeTaskForm}
+                  >
+                    <form
+                      className="project-form task-form"
+                      onSubmit={handleSaveTask}
+                      onClick={(event) => event.stopPropagation()}
                     >
-                      {taskStatuses.map((status) => (
-                        <option key={status.value} value={status.value}>
-                          {status.label}
-                        </option>
-                      ))}
-                    </select>
+                      <h2>{editingTaskId !== null ? 'Edit task' : 'Create new task'}</h2>
 
-                    {taskMessage && <p className="project-message" role="alert">{taskMessage}</p>}
+                      <label htmlFor="taskTitle">Task title</label>
+                      <input
+                        id="taskTitle"
+                        type="text"
+                        value={taskTitle}
+                        onChange={(event) => setTaskTitle(event.target.value)}
+                        maxLength={100}
+                        placeholder="For example: Prepare presentation"
+                        required
+                      />
 
-                    <div className="project-form-actions">
-                      <button type="submit" disabled={savingTask}>
-                        {savingTask ? 'Saving...' : 'Save task'}
-                      </button>
-                      <button
-                        type="button"
-                        className="cancel-button"
-                        onClick={closeTaskForm}
-                        disabled={savingTask}
+                      <label htmlFor="taskDescription">Description</label>
+                      <textarea
+                        id="taskDescription"
+                        value={taskDescription}
+                        onChange={(event) => setTaskDescription(event.target.value)}
+                        maxLength={300}
+                        placeholder="Describe this task (optional)"
+                        rows={3}
+                      />
+
+                      <label htmlFor="taskStatus">Status</label>
+                      <select
+                        id="taskStatus"
+                        value={taskStatus}
+                        onChange={(event) => setTaskStatus(event.target.value)}
                       >
-                        Cancel
-                      </button>
-                    </div>
-                  </form>
+                        {taskStatuses.map((status) => (
+                          <option key={status.value} value={status.value}>
+                            {status.label}
+                          </option>
+                        ))}
+                      </select>
+
+                      {taskMessage && (
+                        <p className="project-message" role="alert">
+                          {taskMessage}
+                        </p>
+                      )}
+
+                      <div className="project-form-actions">
+                        <button type="submit" disabled={savingTask}>
+                          {savingTask ? 'Saving...' : 'Save task'}
+                        </button>
+
+                        <button
+                          type="button"
+                          className="cancel-button"
+                          onClick={closeTaskForm}
+                          disabled={savingTask}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </form>
+                  </div>
                 )}
 
                 <h2 className="projects-heading">Tasks</h2>
@@ -722,40 +785,145 @@ function App() {
 
                 {loadingTasks ? (
                   <p className="project-status">Loading tasks...</p>
-                ) : tasks.length === 0 ? (
-                  <p className="project-status">
-                    There are no tasks in this project yet. Create your first task!
-                  </p>
                 ) : (
-                  <div className="task-grid">
-                    {tasks.map((task) => (
-                      <article className="task-card" key={task.id}>
-                        <h3>{task.title}</h3>
-                        <p>{task.description || 'No description provided.'}</p>
+                  <div className="task-board">
+                    {taskStatuses.map((status) => {
+                      const tasksInColumn = tasks.filter(
+                        (task) => task.status === status.value,
+                      )
 
-                        <label htmlFor={`status-${task.id}`}>Status</label>
-                        <select
-                          id={`status-${task.id}`}
-                          value={task.status}
-                          onChange={(event) => handleUpdateTaskStatus(task, event.target.value)}
+                      return (
+                        <section className="task-column" key={status.value}>
+                          <div className="task-column-header">
+                            <h3>{status.label}</h3>
+                            <span className="task-column-count">
+                              {tasksInColumn.length}
+                            </span>
+                          </div>
+
+                          <div className="task-column-content">
+                            {tasksInColumn.length === 0 ? (
+                              <p className="task-column-empty">No tasks yet.</p>
+                            ) : (
+                              tasksInColumn.map((task) => (
+                                <article
+                                  className="task-card"
+                                  key={task.id}
+                                  onClick={() => openTaskDetails(task)}
+                                  onKeyDown={(event) => {
+                                    if (event.target !== event.currentTarget) return
+
+                                    if (event.key === 'Enter' || event.key === ' ') {
+                                      event.preventDefault()
+                                      openTaskDetails(task)
+                                    }
+                                  }}
+                                  role="button"
+                                  tabIndex={0}
+                                  aria-label={`View details for ${task.title}`}
+                                >
+                                  <h3>{task.title}</h3>
+                                  <p>{task.description || 'No description provided.'}</p>
+
+                                  <label htmlFor={`status-${task.id}`}>Status</label>
+
+                                  <select
+                                    id={`status-${task.id}`}
+                                    value={task.status}
+                                    onClick={(event) => event.stopPropagation()}
+                                    onChange={(event) =>
+                                      handleUpdateTaskStatus(task, event.target.value)
+                                    }
+                                  >
+                                    {taskStatuses.map((taskStatusOption) => (
+                                      <option
+                                        key={taskStatusOption.value}
+                                        value={taskStatusOption.value}
+                                      >
+                                        {taskStatusOption.label}
+                                      </option>
+                                    ))}
+                                  </select>
+
+                                  <div className="project-actions">
+                                    <button
+                                      type="button"
+                                      onClick={(event) => {
+                                        event.stopPropagation()
+                                        openEditTaskForm(task)
+                                      }}
+                                    >
+                                      Edit
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      onClick={(event) => {
+                                        event.stopPropagation()
+                                        handleDeleteTask(task)
+                                      }}
+                                    >
+                                      Delete
+                                    </button>
+                                  </div>
+                                </article>
+                              ))
+                            )}
+                          </div>
+                        </section>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {/* Task details modal */}
+                {selectedTask && (
+                  <div
+                    className="modal-backdrop"
+                    onClick={closeTaskDetails}
+                  >
+                    <div
+                      className="project-form task-details-modal"
+                      role="dialog"
+                      aria-modal="true"
+                      aria-labelledby="task-details-title"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <h2 id="task-details-title">Task details</h2>
+
+                      <h3>{selectedTask.title}</h3>
+
+                      <p>
+                        {selectedTask.description || 'No description provided.'}
+                      </p>
+
+                      <div className="task-details-status">
+                        <strong>Status:</strong>{' '}
+                        {taskStatuses.find(
+                          (status) => status.value === selectedTask.status,
+                        )?.label || selectedTask.status}
+                      </div>
+
+                      <div className="project-form-actions">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            closeTaskDetails()
+                            openEditTaskForm(selectedTask)
+                          }}
                         >
-                          {taskStatuses.map((status) => (
-                            <option key={status.value} value={status.value}>
-                              {status.label}
-                            </option>
-                          ))}
-                        </select>
+                          Edit task
+                        </button>
 
-                        <div className="project-actions">
-                          <button type="button" onClick={() => openEditTaskForm(task)}>
-                            Edit
-                          </button>
-                          <button type="button" onClick={() => handleDeleteTask(task)}>
-                            Delete
-                          </button>
-                        </div>
-                      </article>
-                    ))}
+                        <button
+                          type="button"
+                          className="cancel-button"
+                          onClick={closeTaskDetails}
+                        >
+                          Close
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 )}
               </>
