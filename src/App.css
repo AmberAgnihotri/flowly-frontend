@@ -17,7 +17,9 @@ body {
 }
 
 button,
-input {
+input,
+textarea,
+select {
   font: inherit;
 }
 
@@ -282,62 +284,6 @@ button {
   line-height: 1.5;
 }
 
-/* Smaller screens */
-
-@media (max-width: 700px) {
-  .navbar {
-    padding: 12px 18px;
-  }
-
-  .home-page {
-    padding: 24px 16px;
-  }
-
-  .welcome-card {
-    padding: 24px 18px;
-  }
-
-  .home-features {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-
-  .feature-visual {
-    height: 100px;
-  }
-
-  .register-card {
-    padding: 24px;
-  }
-}
-
-@media (max-width: 380px) {
-  .navbar {
-    padding: 12px;
-    gap: 8px;
-  }
-
-  .brand-button {
-    gap: 6px;
-    font-size: 16px;
-  }
-
-  .flowly-logo {
-    transform: scale(0.85);
-    margin: -3px;
-  }
-
-  .nav-actions {
-    gap: 6px;
-  }
-
-  .nav-button {
-    padding: 10px;
-    font-size: 12px;
-  }
-}
-
-
 /* Dashboard */
 
 .dashboard-page {
@@ -385,15 +331,16 @@ button {
 }
 
 .dashboard-content {
-  max-width: 1140px;
+  max-width: 1440px;
   margin: 0 auto;
-  padding: 45px 60px;
+  padding: 45px 40px;
 }
 
 .dashboard-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 20px;
 }
 
 .dashboard-date {
@@ -423,10 +370,16 @@ button {
   cursor: pointer;
 }
 
+.new-project-button:hover {
+  background: #3b4a50;
+}
+
 .projects-heading {
   font-size: 20px;
   margin-top: 38px;
 }
+
+/* Project cards */
 
 .project-grid {
   display: grid;
@@ -472,6 +425,7 @@ button {
 
 .project-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 14px;
 }
@@ -485,24 +439,11 @@ button {
   cursor: pointer;
 }
 
-@media (max-width: 700px) {
-  .dashboard-content {
-    padding: 28px 20px;
-  }
-
-  .dashboard-heading {
-    align-items: flex-start;
-    gap: 20px;
-    flex-direction: column;
-  }
-
-  .project-grid {
-    grid-template-columns: 1fr;
-  }
+.project-actions button:hover {
+  background: #ebece8;
 }
 
-
-/* Projectboard functionaliteit */
+/* Dashboard user actions */
 
 .dashboard-user button {
   padding: 9px 14px;
@@ -517,13 +458,34 @@ button {
   background: #ebece8;
 }
 
+/* Modal backdrop */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+/* Project and task forms */
+
 .project-form {
+  position: relative;
+  z-index: 1001;
+  width: 100%;
   max-width: 500px;
-  margin-top: 28px;
-  padding: 24px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  margin: 0;
+  padding: 28px;
   border: 1px solid #e0e3e1;
   border-radius: 16px;
   background: #fff;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
 }
 
 .project-form h2 {
@@ -589,7 +551,6 @@ button {
   font-size: 14px;
 }
 
-
 /* FR-03: Task management */
 
 .back-button {
@@ -609,7 +570,7 @@ button {
 }
 
 .task-form {
-  margin-bottom: 30px;
+  margin-bottom: 0;
 }
 
 .task-form textarea,
@@ -636,25 +597,91 @@ button {
   border-color: #789b80;
 }
 
-.task-grid {
+/* FR-04: Task board columns */
+
+.task-board {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  gap: 18px;
   margin-top: 20px;
 }
 
-.task-card {
-  padding: 22px;
-  border: 1px solid #e4e8e3;
+.task-column {
+  min-width: 0;
+  min-height: 250px;
+  padding: 14px;
+  border: 1px solid #e0e3e1;
   border-radius: 14px;
+  background: #eeefeb;
+}
+
+.task-column-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 2px 2px 12px;
+  border-bottom: 1px solid #d9ded9;
+}
+
+.task-column-header h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.task-column-count {
+  min-width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 7px;
+  border-radius: 20px;
+  background: #fff;
+  color: #526b5b;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.task-column-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.task-column-empty {
+  margin: 8px 2px;
+  color: #89938d;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* Task cards */
+
+.task-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid #e4e8e3;
+  border-radius: 12px;
   background: #fff;
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.04);
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.task-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
 }
 
 .task-card h3 {
   margin-top: 0;
   margin-bottom: 10px;
   overflow-wrap: anywhere;
+  font-size: 15px;
 }
 
 .task-card p {
@@ -662,16 +689,125 @@ button {
   color: #68716a;
   line-height: 1.5;
   overflow-wrap: anywhere;
+  font-size: 13px;
 }
 
 .task-card label {
   display: block;
   margin-bottom: 8px;
+  font-size: 12px;
   font-weight: 600;
 }
 
-.task-card .project-actions {
-  margin-top: 18px;
+.task-card select {
+  padding: 9px;
+  font-size: 12px;
 }
 
+.task-card .project-actions {
+  margin-top: 14px;
+}
 
+.task-details-status {
+  margin-top: 20px;
+  color: #526b5b;
+  font-size: 14px;
+}
+
+/* Smaller screens */
+
+@media (max-width: 1000px) {
+  .task-board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .navbar {
+    padding: 12px 18px;
+  }
+
+  .home-page {
+    padding: 24px 16px;
+  }
+
+  .welcome-card {
+    padding: 24px 18px;
+  }
+
+  .home-features {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .feature-visual {
+    height: 100px;
+  }
+
+  .register-card {
+    padding: 24px;
+  }
+
+  .dashboard-header {
+    padding: 12px 18px;
+  }
+
+  .dashboard-content {
+    padding: 28px 20px;
+  }
+
+  .dashboard-heading {
+    align-items: flex-start;
+    gap: 20px;
+    flex-direction: column;
+  }
+
+  .project-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .task-board {
+    grid-template-columns: 1fr;
+  }
+
+  .modal-backdrop {
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+
+  .project-form {
+    margin: auto 0;
+    padding: 24px;
+  }
+}
+
+@media (max-width: 380px) {
+  .navbar {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .brand-button {
+    gap: 6px;
+    font-size: 16px;
+  }
+
+  .flowly-logo {
+    transform: scale(0.85);
+    margin: -3px;
+  }
+
+  .nav-actions {
+    gap: 6px;
+  }
+
+  .nav-button {
+    padding: 10px;
+    font-size: 12px;
+  }
+
+  .dashboard-user {
+    gap: 6px;
+    font-size: 12px;
+  }
+}
