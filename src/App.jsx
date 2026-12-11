@@ -45,6 +45,8 @@ function App() {
   const [subtaskMessage, setSubtaskMessage] = useState('')
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('')
   const [savingSubtask, setSavingSubtask] = useState(false)
+  const [editingSubtaskId, setEditingSubtaskId] = useState(null)
+  const [editingSubtaskTitle, setEditingSubtaskTitle] = useState('')
 
   const loadProjects = useCallback(async () => {
     setLoadingProjects(true)
@@ -451,6 +453,53 @@ function App() {
       }
     } catch {
       setSubtaskMessage('Could not connect to the server.')
+    }
+  }
+
+  async function handleSaveSubtask(subtask) {
+    setSubtaskMessage('')
+
+    const trimmedTitle = editingSubtaskTitle.trim()
+
+    if (!trimmedTitle) {
+      setSubtaskMessage('Please enter a subtask title.')
+      return
+    }
+
+    if (trimmedTitle.length > 100) {
+      setSubtaskMessage('Subtask title cannot exceed 100 characters.')
+      return
+    }
+
+    setSavingSubtask(true)
+
+    try {
+      const response = await fetch(
+        `/api/project-boards/${selectedProject.id}/tasks/${selectedTask.id}/subtasks/${subtask.id}`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            title: trimmedTitle,
+            isCompleted: subtask.isCompleted,
+            stepOrder: subtask.stepOrder,
+          }),
+        },
+      )
+
+      if (response.ok) {
+        setEditingSubtaskId(null)
+        setEditingSubtaskTitle('')
+        await openTaskDetails(selectedTask)
+        await loadTasks(selectedProject.id)
+      } else {
+        setSubtaskMessage('Could not update the subtask.')
+      }
+    } catch {
+      setSubtaskMessage('Could not connect to the server.')
+    } finally {
+      setSavingSubtask(false)
     }
   }
 
@@ -1164,40 +1213,85 @@ function App() {
                               <p>No subtasks yet.</p>
                             ) : (
                               <ul className="subtask-list">
-                                {subtasks.map((subtask) => (
-                                  <li key={subtask.id}>
-                                    <label className="subtask-item">
+                              {subtasks.map((subtask) => (
+                                <li key={subtask.id}>
+                                  {editingSubtaskId === subtask.id ? (
+                                    <form
+                                      className="subtask-form"
+                                      onSubmit={(event) => {
+                                        event.preventDefault()
+                                        handleSaveSubtask(subtask)
+                                      }}
+                                    >
                                       <input
-                                        type="checkbox"
-                                        checked={subtask.isCompleted}
-                                        onChange={() =>
-                                          handleToggleSubtask(subtask)
+                                        type="text"
+                                        value={editingSubtaskTitle}
+                                        onChange={(event) =>
+                                          setEditingSubtaskTitle(event.target.value)
                                         }
+                                        maxLength={100}
+                                        aria-label="Edit subtask title"
                                       />
 
-                                      <span
-                                        className={
-                                          subtask.isCompleted
-                                            ? 'subtask-completed'
-                                            : ''
-                                        }
-                                      >
-                                        {subtask.title}
-                                      </span>
-                                    </label>
+                                      <button type="submit" disabled={savingSubtask}>
+                                        {savingSubtask ? 'Saving...' : 'Save'}
+                                      </button>
 
-                                    <button
-                                      type="button"
-                                      className="subtask-delete-button"
-                                      onClick={() =>
-                                        handleDeleteSubtask(subtask)
-                                      }
-                                    >
-                                      Delete
-                                    </button>
-                                  </li>
-                                ))}
-                              </ul>
+                                      <button
+                                        type="button"
+                                        className="cancel-button"
+                                        onClick={() => {
+                                          setEditingSubtaskId(null)
+                                          setEditingSubtaskTitle('')
+                                          setSubtaskMessage('')
+                                        }}
+                                      >
+                                        Cancel
+                                      </button>
+                                    </form>
+                                  ) : (
+                                    <>
+                                      <label className="subtask-item">
+                                        <input
+                                          type="checkbox"
+                                          checked={subtask.isCompleted}
+                                          onChange={() => handleToggleSubtask(subtask)}
+                                        />
+
+                                        <span
+                                          className={
+                                            subtask.isCompleted ? 'subtask-completed' : ''
+                                          }
+                                        >
+                                          {subtask.title}
+                                        </span>
+                                      </label>
+
+                                      <div>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setEditingSubtaskId(subtask.id)
+                                            setEditingSubtaskTitle(subtask.title)
+                                            setSubtaskMessage('')
+                                          }}
+                                        >
+                                          Edit
+                                        </button>
+
+                                        <button
+                                          type="button"
+                                          className="subtask-delete-button"
+                                          onClick={() => handleDeleteSubtask(subtask)}
+                                        >
+                                          Delete
+                                        </button>
+                                      </div>
+                                    </>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
                             )}
 
                             <form
