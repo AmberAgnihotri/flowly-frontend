@@ -28,6 +28,7 @@ function App() {
 
   const [selectedProject, setSelectedProject] = useState(null)
   const [tasks, setTasks] = useState([])
+  const [draggedTaskId, setDraggedTaskId] = useState(null)
   const [loadingTasks, setLoadingTasks] = useState(false)
   const [taskMessage, setTaskMessage] = useState('')
   const [taskFormOpen, setTaskFormOpen] = useState(false)
@@ -39,6 +40,11 @@ function App() {
 
   // Task details
   const [selectedTask, setSelectedTask] = useState(null)
+  const [subtasks, setSubtasks] = useState([])
+  const [loadingSubtasks, setLoadingSubtasks] = useState(false)
+  const [subtaskMessage, setSubtaskMessage] = useState('')
+  const [newSubtaskTitle, setNewSubtaskTitle] = useState('')
+  const [savingSubtask, setSavingSubtask] = useState(false)
 
   const loadProjects = useCallback(async () => {
     setLoadingProjects(true)
@@ -306,13 +312,175 @@ function App() {
     setEditingTaskId(null)
   }
 
+  // Update task progress in both the task details and project board
+  function updateTaskProgress(taskId, subtaskList) {
+    const totalSubtasks = subtaskList.length
+    const completedSubtasks = subtaskList.filter(
+      (subtask) => subtask.isCompleted,
+    ).length
+
+    const progressPercentage =
+      totalSubtasks === 0
+        ? 0
+        : Math.floor((completedSubtasks / totalSubtasks) * 100)
+
+    const progressData = {
+      completedSubtasks,
+      totalSubtasks,
+      progressPercentage,
+    }
+
+    setSelectedTask((currentTask) =>
+      currentTask?.id === taskId
+        ? { ...currentTask, ...progressData }
+        : currentTask,
+    )
+
+    setTasks((currentTasks) =>
+      currentTasks.map((task) =>
+        task.id === taskId
+          ? { ...task, ...progressData }
+          : task,
+      ),
+    )
+  }
+
   // Open and close task details
-  function openTaskDetails(task) {
+  async function openTaskDetails(task) {
     setSelectedTask(task)
+    setSubtasks([])
+    setSubtaskMessage('')
+    setNewSubtaskTitle('')
+    setLoadingSubtasks(true)
+
+    try {
+      const response = await fetch(
+        `/api/project-boards/${selectedProject.id}/tasks/${task.id}/subtasks`,
+        {
+          credentials: 'include',
+        },
+      )
+
+      if (response.ok) {
+        const data = await response.json()
+        setSubtasks(data)
+        updateTaskProgress(task.id, data)
+      } else {
+        setSubtaskMessage('Could not load subtasks.')
+      }
+    } catch {
+      setSubtaskMessage('Could not connect to the server.')
+    } finally {
+      setLoadingSubtasks(false)
+    }
   }
 
   function closeTaskDetails() {
     setSelectedTask(null)
+  }
+
+  async function handleAddSubtask(event) {
+    event.preventDefault()
+    setSubtaskMessage('')
+
+    const trimmedTitle = newSubtaskTitle.trim()
+
+    if (!trimmedTitle) {
+      setSubtaskMessage('Please enter a subtask title.')
+      return
+    }
+
+    if (trimmedTitle.length > 100) {
+      setSubtaskMessage('Subtask title cannot exceed 100 characters.')
+      return
+    }
+
+    setSavingSubtask(true)
+
+    try {
+      const response = await fetch(
+        `/api/project-boards/${selectedProject.id}/tasks/${selectedTask.id}/subtasks`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            title: trimmedTitle,
+            stepOrder: subtasks.length + 1,
+          }),
+        },
+      )
+
+      if (response.ok) {
+        setNewSubtaskTitle('')
+        await openTaskDetails(selectedTask)
+        await loadTasks(selectedProject.id)
+      } else {
+        setSubtaskMessage('Could not add the subtask.')
+      }
+    } catch {
+      setSubtaskMessage('Could not connect to the server.')
+    } finally {
+      setSavingSubtask(false)
+    }
+  }
+
+  async function handleToggleSubtask(subtask) {
+    setSubtaskMessage('')
+
+    try {
+      const response = await fetch(
+        `/api/project-boards/${selectedProject.id}/tasks/${selectedTask.id}/subtasks/${subtask.id}`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            title: subtask.title,
+            isCompleted: !subtask.isCompleted,
+            stepOrder: subtask.stepOrder,
+          }),
+        },
+      )
+
+      if (response.ok) {
+        await openTaskDetails(selectedTask)
+        await loadTasks(selectedProject.id)
+      } else {
+        setSubtaskMessage('Could not update the subtask.')
+      }
+    } catch {
+      setSubtaskMessage('Could not connect to the server.')
+    }
+  }
+
+  async function handleDeleteSubtask(subtask) {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete "${subtask.title}"?`,
+    )
+
+    if (!confirmed) return
+
+    setSubtaskMessage('')
+
+    try {
+      const response = await fetch(
+        `/api/project-boards/${selectedProject.id}/tasks/${selectedTask.id}/subtasks/${subtask.id}`,
+        {
+          method: 'DELETE',
+          credentials: 'include',
+        },
+      )
+
+      if (response.status === 204) {
+        await openTaskDetails(selectedTask)
+        await loadTasks(selectedProject.id)
+      } else {
+        setSubtaskMessage('Could not delete the subtask.')
+      }
+    } catch {
+      setSubtaskMessage('Could not connect to the server.')
+    }
   }
 
   async function handleSaveTask(event) {
@@ -400,6 +568,32 @@ function App() {
     } catch {
       setTaskMessage('Could not connect to the server.')
     }
+  }
+
+  // Drag-and-drop functionality
+  function handleDragStart(event, task) {
+    setDraggedTaskId(task.id)
+    event.dataTransfer.setData('text/plain', String(task.id))
+    event.dataTransfer.effectAllowed = 'move'
+  }
+
+  function handleDragEnd() {
+    setDraggedTaskId(null)
+  }
+
+  async function handleDrop(event, newStatus) {
+    event.preventDefault()
+
+    const taskId = Number(event.dataTransfer.getData('text/plain'))
+    const task = tasks.find((currentTask) => currentTask.id === taskId)
+
+    setDraggedTaskId(null)
+
+    if (!task || task.status === newStatus) {
+      return
+    }
+
+    await handleUpdateTaskStatus(task, newStatus)
   }
 
   async function handleDeleteTask(task) {
@@ -801,14 +995,30 @@ function App() {
                             </span>
                           </div>
 
-                          <div className="task-column-content">
+                          <div
+                            className="task-column-content"
+                            onDragOver={(event) => {
+                              event.preventDefault()
+                              event.dataTransfer.dropEffect = 'move'
+                            }}
+                            onDrop={(event) => handleDrop(event, status.value)}
+                          >
                             {tasksInColumn.length === 0 ? (
                               <p className="task-column-empty">No tasks yet.</p>
                             ) : (
                               tasksInColumn.map((task) => (
                                 <article
-                                  className="task-card"
+                                  className={`task-card ${
+                                    draggedTaskId === task.id
+                                      ? 'task-card-dragging'
+                                      : ''
+                                  }`}
                                   key={task.id}
+                                  draggable={true}
+                                  onDragStart={(event) =>
+                                    handleDragStart(event, task)
+                                  }
+                                  onDragEnd={handleDragEnd}
                                   onClick={() => openTaskDetails(task)}
                                   onKeyDown={(event) => {
                                     if (event.target !== event.currentTarget) return
@@ -824,6 +1034,24 @@ function App() {
                                 >
                                   <h3>{task.title}</h3>
                                   <p>{task.description || 'No description provided.'}</p>
+
+                                  {task.totalSubtasks > 0 && (
+                                    <div className="task-card-progress">
+                                      <div className="task-card-progress-info">
+                                        <span>Progress</span>
+                                        <strong>{task.progressPercentage}%</strong>
+                                      </div>
+
+                                      <div className="subtask-progress-track">
+                                        <div
+                                          className="subtask-progress-fill"
+                                          style={{
+                                            width: `${task.progressPercentage}%`,
+                                          }}
+                                        />
+                                      </div>
+                                    </div>
+                                  )}
 
                                   <label htmlFor={`status-${task.id}`}>Status</label>
 
@@ -902,6 +1130,103 @@ function App() {
                         {taskStatuses.find(
                           (status) => status.value === selectedTask.status,
                         )?.label || selectedTask.status}
+                      </div>
+
+                      {/* Subtasks */}
+                      <div className="subtasks-section">
+                        <h3>Checklist</h3>
+
+                        {loadingSubtasks ? (
+                          <p>Loading subtasks...</p>
+                        ) : (
+                          <>
+                            {subtasks.length > 0 && (
+                              <div className="subtask-progress">
+                                <div className="subtask-progress-info">
+                                  <span>Progress</span>
+                                  <strong>
+                                    {selectedTask.progressPercentage ?? 0}%
+                                  </strong>
+                                </div>
+
+                                <div className="subtask-progress-track">
+                                  <div
+                                    className="subtask-progress-fill"
+                                    style={{
+                                      width: `${selectedTask.progressPercentage ?? 0}%`,
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                            )}
+
+                            {subtasks.length === 0 ? (
+                              <p>No subtasks yet.</p>
+                            ) : (
+                              <ul className="subtask-list">
+                                {subtasks.map((subtask) => (
+                                  <li key={subtask.id}>
+                                    <label className="subtask-item">
+                                      <input
+                                        type="checkbox"
+                                        checked={subtask.isCompleted}
+                                        onChange={() =>
+                                          handleToggleSubtask(subtask)
+                                        }
+                                      />
+
+                                      <span
+                                        className={
+                                          subtask.isCompleted
+                                            ? 'subtask-completed'
+                                            : ''
+                                        }
+                                      >
+                                        {subtask.title}
+                                      </span>
+                                    </label>
+
+                                    <button
+                                      type="button"
+                                      className="subtask-delete-button"
+                                      onClick={() =>
+                                        handleDeleteSubtask(subtask)
+                                      }
+                                    >
+                                      Delete
+                                    </button>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+
+                            <form
+                              className="subtask-form"
+                              onSubmit={handleAddSubtask}
+                            >
+                              <input
+                                type="text"
+                                value={newSubtaskTitle}
+                                onChange={(event) =>
+                                  setNewSubtaskTitle(event.target.value)
+                                }
+                                placeholder="Enter a subtask..."
+                                maxLength={100}
+                              />
+
+                              <button
+                                type="submit"
+                                disabled={savingSubtask}
+                              >
+                                {savingSubtask ? 'Adding...' : 'Add subtask'}
+                              </button>
+                            </form>
+                          </>
+                        )}
+
+                        {subtaskMessage && (
+                          <p className="form-message">{subtaskMessage}</p>
+                        )}
                       </div>
 
                       <div className="project-form-actions">
